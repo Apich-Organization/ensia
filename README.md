@@ -103,11 +103,14 @@ clang -fpass-plugin=/path/to/libEnsia.so -O2 main.c -o main
 ENSIA_PRESET=mid \
 clang -fpass-plugin=/path/to/libEnsia.so -O2 main.c -o main
 
-# 4. Frontend plugin invocation with -mllvm option parsing:
-clang -Xclang -load -Xclang /path/to/libEnsia.so \
+# 4. Frontend plugin invocation with -mllvm option parsing (Linux/macOS):
+clang -fpass-plugin=/path/to/libEnsia.so \
+  -Xclang -load -Xclang /path/to/libEnsia.so \
   -mllvm -ensia-config=ensia.toml \
   -O2 main.c -o main
 ```
+
+> **Note on `-fpass-plugin` and `-mllvm`:** Passing `-mllvm -ensia`, `-mllvm -ensia-preset=...`, or `-mllvm -ensia-config=...` with `-fpass-plugin` alone can fail with `Unknown command line argument`: depending on the Clang version, `-fpass-plugin` may be loaded after `llvm::cl::ParseCommandLineOptions` runs, and on Windows `Ensia.dll` statically links `LLVMSupport` separately from `clang.exe` (which does not share `cl::opt` registrations). When using `-fpass-plugin` alone (or on Windows), configure Ensia via `ENSIA_CONFIG=`, `ENSIA_PRESET=`, `ENSIA=1`, or `./ensia.toml`. To use `-mllvm` flags on Linux/macOS, also pass `-Xclang -load -Xclang /path/to/libEnsia.so` so the plugin is loaded before `-mllvm` option parsing.
 
 ### 2. Rust (`cargo` / `rustc`) Integration
 
