@@ -625,6 +625,13 @@ std::string getPolymorphicBarrierAsm(const Triple &triple) {
                                           sizeof(x86_64Barriers[0]));
     return x86_64Barriers[idx];
   } else if (triple.getArch() == Triple::x86) {
+    // Windows x86 TEB is addressed through FS, and GS:0x14 is not a portable
+    // stack-canary location there. Use a register-only self-cancelling barrier
+    // so the opaque barrier remains valid on Win32 as well as Linux i386.
+    if (triple.isOSWindows()) {
+      return "movl %esp, %eax; andb $$7, %al; addb %al, $0; subb %al, $0";
+    }
+
     // 32-bit x86: GS segment is TLS base (%gs:0x14 is stack canary in 32-bit
     // glibc)
     static const char *x86_32Barriers[] = {
@@ -679,8 +686,13 @@ static Value *insertOpaqueBarrierImpl(BuilderTy &IRB, Value *V) {
   Triple triple(M->getTargetTriple());
   std::string asmCode = getPolymorphicBarrierAsm(triple);
   std::string clobbers = "=*m,*m,~{memory},~{dirflag},~{fpsr},~{flags}";
-  if (triple.getArch() == Triple::x86_64 || triple.getArch() == Triple::x86) {
+  if (triple.getArch() == Triple::x86_64) {
     clobbers = "=*m,*m,~{rax},~{rcx},~{dirflag},~{fpsr},~{flags},~{memory}";
+  } else if (triple.getArch() == Triple::x86) {
+    // 32-bit targets must name 32-bit registers. Naming rax/rcx on i386 leaves
+    // eax/ecx outside the clobber set, so codegen may keep live values in those
+    // registers across the barrier asm and corrupt them.
+    clobbers = "=*m,*m,~{eax},~{ecx},~{dirflag},~{fpsr},~{flags},~{memory}";
   } else if (triple.isAArch64() || triple.getArch() == Triple::arm) {
     clobbers = "=*m,*m,~{x16},~{x17},~{cc},~{memory}";
   }
