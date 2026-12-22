@@ -192,7 +192,7 @@ void fixStack(Function *f) {
   SmallVector<Instruction *, 32> escaping;
   for (BasicBlock &BB : *f) {
     for (Instruction &I : BB) {
-      if (isa<AllocaInst>(&I))
+      if (isa<AllocaInst>(&I) || !I.getType()->isSized())
         continue;
       if (valueEscapes(&I) || I.isUsedOutsideOfBlock(&BB))
         escaping.push_back(&I);

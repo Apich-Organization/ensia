@@ -84,9 +84,8 @@ void Flattening::flatten(Function *f) {
   std::unordered_map<uint32_t, uint32_t> scrambling_key;
   // END OF SCRAMBLER
 
-  // Use shared inline BST lowering — avoids nested PassBuilder deadlock.
-  manuallyLowerSwitches(f);
-
+  // Switch lowering calls fixStack on the entire function. Reject EH functions
+  // before that IR-mutating step; the original EH guard used to run too late.
   for (BasicBlock &BB : *f) {
     if (BB.isEHPad() || BB.isLandingPad()) {
       if (ObfVerbose)
@@ -95,6 +94,12 @@ void Flattening::flatten(Function *f) {
                   "for flattening in the open-source version of Ensia.\n";
       return;
     }
+  }
+
+  // Use shared inline BST lowering — avoids nested PassBuilder deadlock.
+  manuallyLowerSwitches(f);
+
+  for (BasicBlock &BB : *f) {
     if (!isa<BranchInst>(BB.getTerminator()) &&
         !isa<ReturnInst>(BB.getTerminator()) &&
         !isa<UnreachableInst>(BB.getTerminator())) {
